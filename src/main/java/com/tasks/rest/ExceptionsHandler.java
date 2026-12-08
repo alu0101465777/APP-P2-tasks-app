@@ -8,6 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.context.request.WebRequest;
@@ -35,6 +36,16 @@ public class ExceptionsHandler {
         return new ResponseEntity<>(errorDetails, HttpStatus.NOT_FOUND);
     }
     
+    // Si  el usuario autenticado no es el propietario del recurso -> 403 Forbidden
+    @ExceptionHandler(AccessDeniedException.class)
+    public final ResponseEntity<ErrorDetailsResponse> handleAccessDeniedException(
+        AccessDeniedException ex, WebRequest request) {
+        logger.warn(ex.getMessage(), ex);
+        ErrorDetailsResponse errorDetails = new ErrorDetailsResponse(System.currentTimeMillis(), "Forbidden",
+        ex.getMessage(), null, request.getContextPath(), 403);
+        return new ResponseEntity<>(errorDetails, HttpStatus.FORBIDDEN);
+    }
+
     @ExceptionHandler(DuplicatedResourceException.class)
     public final ResponseEntity<ErrorDetailsResponse> handleDuplicatedResourceException(
         DuplicatedResourceException ex, WebRequest request) {

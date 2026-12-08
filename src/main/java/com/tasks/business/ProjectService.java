@@ -11,6 +11,7 @@ import com.tasks.business.repository.UsersRepository;
 import java.text.MessageFormat;
 import java.util.Objects;
 import java.util.Optional;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -44,13 +45,14 @@ public class ProjectService {
     }
 
     @Transactional
-    public Project update(Long projectId, String name, String description) 
+    public Project update(Long projectId, String name, String description, String username)
             throws DuplicatedResourceException, InstanceNotFoundException {
         Optional<Project> project = projectsRepository.findById(projectId);
         if(!project.isPresent()) {
             throw new InstanceNotFoundException(projectId, "Project", 
                     MessageFormat.format("Project {0} does not exist", projectId));
         }
+        checkProjectAdmin(project.get(), username);
         Project anotherProject = projectsRepository.findByName(name);
         if(anotherProject != null && !Objects.equals(anotherProject.getProjectId(), projectId)) {
             throw new DuplicatedResourceException("Project", name, 
@@ -63,12 +65,21 @@ public class ProjectService {
     }
     
     @Transactional()
-    public void removeById(Long id) throws InstanceNotFoundException {
+    public void removeById(Long id, String username) throws InstanceNotFoundException {
         Optional<Project> project = projectsRepository.findById(id);
         if(!project.isPresent()) {
             throw new InstanceNotFoundException(id, "Project" , MessageFormat.format("Project {0} does not exist", id));
         }
+        checkProjectAdmin(project.get(), username);
         projectsRepository.delete(project.get());
+    }
+
+    // Sólo el administrador que creó el proyecto puede modificarlo o borrarlo.
+    private void checkProjectAdmin(Project project, String username) {
+        if(!project.getAdmin().getUsername().equals(username)) {
+            throw new AccessDeniedException(MessageFormat.format(
+                "User {0} is not the administrator of project {1}", username, project.getName()));
+        }
     }
     
     @Transactional(readOnly = true)

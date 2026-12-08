@@ -85,9 +85,11 @@ public class ProjectController {
                 schema = @Schema(implementation = ErrorDetailsResponse.class))})
     })
     @RequestMapping(value = "/projects/{id}", method = RequestMethod.PUT)
-    public ResponseEntity<?> doUpdateProject(@PathVariable("id") Long id, @RequestBody ProjectDto project) 
-        throws InstanceNotFoundException, DuplicatedResourceException {        
-        Project updatedProject = projectService.update(id, project.getName(), project.getDescription());
+    public ResponseEntity<?> doUpdateProject(Principal principal, @PathVariable("id") Long id,
+                                             @RequestBody ProjectDto project)
+        throws InstanceNotFoundException, DuplicatedResourceException {
+        Project updatedProject = projectService.update(id, project.getName(), project.getDescription(),
+                principal.getName());
         return ResponseEntity.ok(updatedProject);
     }
 
@@ -99,8 +101,9 @@ public class ProjectController {
                 schema = @Schema(implementation = ErrorDetailsResponse.class))})
     })
     @RequestMapping(value = "/projects/{id}", method = RequestMethod.DELETE)
-    public ResponseEntity<?> doRemoveProjectById(@PathVariable("id") Long id) throws InstanceNotFoundException {
-        projectService.removeById(id);
+    public ResponseEntity<?> doRemoveProjectById(Principal principal, @PathVariable("id") Long id)
+            throws InstanceNotFoundException {
+        projectService.removeById(id, principal.getName());
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
     }
     

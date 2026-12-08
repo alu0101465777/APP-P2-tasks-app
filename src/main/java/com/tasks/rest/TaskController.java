@@ -71,10 +71,10 @@ public class TaskController {
             content = {@Content(mediaType = "application/json", schema = @Schema(implementation = ErrorDetailsResponse.class))})
     })
     @RequestMapping(value = "/tasks", method = RequestMethod.POST)
-    public ResponseEntity<?> doCreateTask(@RequestBody TaskDto task) 
+    public ResponseEntity<?> doCreateTask(Principal principal, @RequestBody TaskDto task)
             throws DuplicatedResourceException, InstanceNotFoundException {
         Task newTask = tasksService.create(task.getName(), task.getDescription(),
-                task.getType(), task.getOwner(), task.getProject());
+                task.getType(), task.getOwner(), task.getProject(), principal.getName());
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}").buildAndExpand(newTask.getTaskId()).toUri();
         return ResponseEntity.created(location).body(newTask);
@@ -90,10 +90,11 @@ public class TaskController {
                 schema = @Schema(implementation = ErrorDetailsResponse.class))})
     })
     @RequestMapping(value = "/tasks/{id}", method = RequestMethod.PUT)
-    public ResponseEntity<?> doUpdateTask(@PathVariable("id") Long id, @RequestBody TaskDto task) 
-        throws InstanceNotFoundException, InalidStateException, DuplicatedResourceException {        
+    public ResponseEntity<?> doUpdateTask(Principal principal, @PathVariable("id") Long id,
+                                          @RequestBody TaskDto task)
+        throws InstanceNotFoundException, InalidStateException, DuplicatedResourceException {
         Task updatedTask = tasksService.update(id, task.getName(), task.getDescription(),
-            task.getType(), task.getOwner(), task.getProject());
+            task.getType(), task.getOwner(), task.getProject(), principal.getName());
         return ResponseEntity.ok(updatedTask);
     }
 
@@ -105,8 +106,9 @@ public class TaskController {
                 schema = @Schema(implementation = ErrorDetailsResponse.class))})
     })
     @RequestMapping(value = "/tasks/{id}", method = RequestMethod.DELETE)
-    public ResponseEntity<?> doRemoveTaskById(@PathVariable("id") Long id) throws InstanceNotFoundException {
-        tasksService.removeById(id);
+    public ResponseEntity<?> doRemoveTaskById(Principal principal, @PathVariable("id") Long id)
+            throws InstanceNotFoundException {
+        tasksService.removeById(id, principal.getName());
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
     }
 
@@ -118,10 +120,10 @@ public class TaskController {
             content = {@Content(mediaType = "application/json", schema = @Schema(implementation = ErrorDetailsResponse.class))})
     })
     @RequestMapping(value = "/tasks/{id}/changeState", method = RequestMethod.POST)
-    public ResponseEntity<?> doChangeTaskState(@PathVariable("id") Long id,
-                                         @RequestBody(required = true) TextNode state) 
-        throws InstanceNotFoundException {        
-        Task task = tasksService.changeState(id, TaskState.valueOf(state.asText()));
+    public ResponseEntity<?> doChangeTaskState(Principal principal, @PathVariable("id") Long id,
+                                         @RequestBody(required = true) TextNode state)
+        throws InstanceNotFoundException {
+        Task task = tasksService.changeState(id, TaskState.valueOf(state.asText()), principal.getName());
         return ResponseEntity.ok(task);
     }
 
@@ -133,10 +135,11 @@ public class TaskController {
             content = {@Content(mediaType = "application/json", schema = @Schema(implementation = ErrorDetailsResponse.class))})
     })
     @RequestMapping(value = "/tasks/{id}/changeResolution", method = RequestMethod.POST)
-    public ResponseEntity<?> doChangeTaskResolution(@PathVariable("id") Long id,
-                                                    @RequestBody(required = true) TextNode resolution) 
+    public ResponseEntity<?> doChangeTaskResolution(Principal principal, @PathVariable("id") Long id,
+                                                    @RequestBody(required = true) TextNode resolution)
         throws InstanceNotFoundException, InalidStateException {        
-        Task task = tasksService.changeResolution(id, TaskResolution.valueOf(resolution.asText()));
+        Task task = tasksService.changeResolution(id, TaskResolution.valueOf(resolution.asText()),
+                principal.getName());
         return ResponseEntity.ok(task);
     }
 
@@ -148,10 +151,10 @@ public class TaskController {
             content = {@Content(mediaType = "application/json", schema = @Schema(implementation = ErrorDetailsResponse.class))})
     })
     @RequestMapping(value = "/tasks/{id}/changeProgress", method = RequestMethod.POST)
-    public ResponseEntity<?> doChangeTaskProgress(@PathVariable("id") Long id,
-                                                  @RequestBody(required = true) TextNode progress) 
+    public ResponseEntity<?> doChangeTaskProgress(Principal principal, @PathVariable("id") Long id,
+                                                  @RequestBody(required = true) TextNode progress)
         throws InstanceNotFoundException, InalidStateException {        
-        Task task = tasksService.changeProgress(id, (byte) progress.asInt());
+        Task task = tasksService.changeProgress(id, (byte) progress.asInt(), principal.getName());
         return ResponseEntity.ok(task);
     }
 
@@ -163,7 +166,7 @@ public class TaskController {
     })
     @RequestMapping(value = "/comments", method = RequestMethod.POST)
     public ResponseEntity<?> doCreateTaskComment(Principal principal, @RequestBody CommentDto comment) 
-        throws InstanceNotFoundException, InalidStateException {
+        throws InstanceNotFoundException, InalidStateException {        
         Comment newComment = tasksService
                 .addComment(comment.getTaskId(), principal.getName(), comment.getText());
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()

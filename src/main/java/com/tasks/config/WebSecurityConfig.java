@@ -93,7 +93,28 @@ public class WebSecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/tasks").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/tasks/*").permitAll()
  
-                // 5. Todo lo demás exige un usuario autenticado (token JWT válido)
+                // 5. Control de acceso por roles (apartado c)
+
+
+                // 5.1 Listado de usuarios: sólo administradores
+                .requestMatchers(HttpMethod.GET, "/api/users").hasRole("ADMIN")
+
+                // 5.2 Gestión de proyectos: sólo administradores
+                .requestMatchers(HttpMethod.POST, "/api/projects").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.PUT, "/api/projects/*").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.DELETE, "/api/projects/*").hasRole("ADMIN")
+
+                // 5.3 Gestión de tareas y cambio de estado (OPEN/CLOSED): sólo administradores
+                .requestMatchers(HttpMethod.POST, "/api/tasks").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.PUT, "/api/tasks/*").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.DELETE, "/api/tasks/*").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.POST, "/api/tasks/*/changeState").hasRole("ADMIN")
+
+                // 5.4 Resolución y progreso de una tarea: desarrolladores (rol USER)
+                .requestMatchers(HttpMethod.POST, "/api/tasks/*/changeResolution").hasRole("USER")
+                .requestMatchers(HttpMethod.POST, "/api/tasks/*/changeProgress").hasRole("USER")
+
+                // 6. Todo lo demás (p.ej. añadir comentarios) exige un usuario autenticado (token JWT válido)
                 .anyRequest().authenticated());
  
         return http.build();

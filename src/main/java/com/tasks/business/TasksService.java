@@ -18,6 +18,7 @@ import java.text.MessageFormat;
 import java.util.Objects;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,8 +39,8 @@ public class TasksService {
     private ProjectsRepository projectsRepository;
     
     @Transactional
-    public Task create(String name, String description, String type, String username, Long projectId) 
-            throws DuplicatedResourceException, InstanceNotFoundException {
+    public Task create(String name, String description, String type, String username, Long projectId,
+            String loggedUser) throws DuplicatedResourceException, InstanceNotFoundException {
         Optional<User> user = userRepository.findById(username);
         if(!user.isPresent()) {
             throw new UsernameNotFoundException(MessageFormat.format("User {0} does not exist", username));
@@ -49,6 +50,7 @@ public class TasksService {
             throw new InstanceNotFoundException(projectId, "Project", 
                     MessageFormat.format("Project {0} does not exist", projectId));
         }
+        checkProjectAdmin(project.get(), loggedUser);
         if(tasksRepository.findByName(name) != null) {
             throw new DuplicatedResourceException("Task", name, 
                 MessageFormat.format("Task ''{0}'' already exists", name));
@@ -72,8 +74,8 @@ public class TasksService {
     }
     
     @Transactional
-    public Task update(Long id, String name, String description, String type, String username, Long projectId) 
-        throws InstanceNotFoundException, InalidStateException, DuplicatedResourceException {
+    public Task update(Long id, String name, String description, String type, String username, Long projectId,
+            String loggedUser) throws InstanceNotFoundException, InalidStateException, DuplicatedResourceException {
         Optional<User> user = userRepository.findById(username);
         if(!user.isPresent()) {
             throw new UsernameNotFoundException(MessageFormat.format("User {0} does not exist", username));
@@ -87,6 +89,9 @@ public class TasksService {
         if(!task.isPresent()) {
             throw new InstanceNotFoundException(id, "Task" , MessageFormat.format("Task {0} does not exist", id));
         }
+        // Debe ser administrador del proyecto actual de la tarea y del proyecto de destino
+        checkProjectAdmin(task.get().getProject(), loggedUser);
+        checkProjectAdmin(project.get(), loggedUser);
         Task anotherTask = tasksRepository.findByName(name);
         if(anotherTask != null && !Objects.equals(anotherTask.getTaskId(), id)) {
             throw new DuplicatedResourceException("Task", name, 
@@ -115,13 +120,14 @@ public class TasksService {
     }    
 
     @Transactional
-    public Task changeResolution(Long id, TaskResolution resolution) 
+    public Task changeResolution(Long id, TaskResolution resolution, String loggedUser) 
             throws InstanceNotFoundException, InalidStateException {
         Optional<Task> optTask = tasksRepository.findById(id);
         if(!optTask.isPresent()) {
             throw new InstanceNotFoundException(id, "Task" , MessageFormat.format("Task {0} does not exist", id));
         }
         Task task = optTask.get();
+        checkTaskOwner(task, loggedUser);
         if(task.getState().equals(TaskState.CLOSED)) {
             throw new InalidStateException("Task " + task.getName() + " is closed.");
         }
@@ -130,13 +136,14 @@ public class TasksService {
     }
     
     @Transactional
-    public Task changeProgress(Long id, byte progress) 
+    public Task changeProgress(Long id, byte progress, String loggedUser) 
             throws InstanceNotFoundException, InalidStateException {
         Optional<Task> optTask = tasksRepository.findById(id);
         if(!optTask.isPresent()) {
             throw new InstanceNotFoundException(id, "Task" , MessageFormat.format("Task {0} does not exist", id));
         }
         Task task = optTask.get();
+        checkTaskOwner(task, loggedUser);
         if(task.getState().equals(TaskState.CLOSED)) {
             throw new InalidStateException("Task " + task.getName() + " is closed.");
         }
@@ -148,13 +155,14 @@ public class TasksService {
     }
     
     @Transactional
-    public Task changeState(Long id, TaskState state)  throws InstanceNotFoundException {
-        
+    public Task changeState(Long id, TaskState state, String loggedUser)  throws InstanceNotFoundException {
+
         Optional<Task> optTask = tasksRepository.findById(id);
         if(!optTask.isPresent()) {
             throw new InstanceNotFoundException(id, "Task" , MessageFormat.format("Task {0} does not exist", id));
         }
         Task task = optTask.get();
+        checkProjectAdmin(task.getProject(), loggedUser);
         task.setState(state);
         return tasksRepository.save(task);
     } 
@@ -193,12 +201,13 @@ public class TasksService {
     }
 
     @Transactional()
-    public void removeById(Long id) throws InstanceNotFoundException {
+    public void removeById(Long id, String loggedUser) throws InstanceNotFoundException {
         Optional<Task> optTask = tasksRepository.findById(id);
         if(!optTask.isPresent()) {
             throw new InstanceNotFoundException(id, "Task" , MessageFormat.format("Task {0} does not exist", id));
         }
         Project project = optTask.get().getProject();
+        checkProjectAdmin(project, loggedUser);
         project.setTasksCount(project.getTasksCount() - 1);
         tasksRepository.delete(optTask.get());
     }
@@ -234,5 +243,21 @@ public class TasksService {
             throw new InstanceNotFoundException(id, "Comment" , MessageFormat.format("Comment {0} does not exist", id));
         }
         return optComment.get();
-    }    
+    }
+
+    // Sólo el administrador del proyecto puede crear, modificar, borrar o cambiar el estado de sus tareas.
+    private void checkProjectAdmin(Project project, String loggedUser) {
+        if(!project.getAdmin().getUsername().equals(loggedUser)) {
+            throw new AccessDeniedException(MessageFormat.format(
+                "User {0} is not the administrator of project {1}", loggedUser, project.getName()));
+        }
+    }
+
+    // Sólo el desarrollador asignado a la tarea puede cambiar su resolución y su progreso.
+    private void checkTaskOwner(Task task, String loggedUser) {
+        if(!task.getOwner().getUsername().equals(loggedUser)) {
+            throw new AccessDeniedException(MessageFormat.format(
+                "User {0} is not the owner of task {1}", loggedUser, task.getName()));
+        }
+    }
 }
