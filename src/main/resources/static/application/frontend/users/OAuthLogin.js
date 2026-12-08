@@ -4,20 +4,23 @@ var OAuthLogin = (props) => {
 
         const urlParams = new URLSearchParams(location.search.substring(1));
         const code = urlParams.get("code");
-        // FIXME.
-        // Get codeVerifier from sessionStorage.
-        const codeVerifier = '';
+        // Se recupera el code_verifier guardado en Login.handleSSO.
+        const codeVerifier = sessionStorage.getItem('codeVerifier');
 
-        // FIXME.
-        // Remove codeVerifier from sessionStorage.
+        // Se elimina: sólo sirve para un único intercambio de código.
+        sessionStorage.removeItem('codeVerifier');
 
         if (code && codeVerifier) {
 
             const tokenParams = new Map();
 
             tokenParams.set('grant_type', 'authorization_code');
-            // FIXME.
-            // Add rest of parameters to make the request to the token endpoint.
+            // Parámetros para canjear el código de autorización por el token de acceso.
+            // El servidor comprueba que SHA-256(code_verifier) coincide con el code_challenge inicial.
+            tokenParams.set('code', code);
+            tokenParams.set('redirect_uri', 'http://127.0.0.1:8888/tasks-service/dashboard/loginOAuth');
+            tokenParams.set('client_id', 'tasks_app');
+            tokenParams.set('code_verifier', codeVerifier);
 
             oauthService.getToken(tokenParams,
                 response => {

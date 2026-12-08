@@ -27,20 +27,26 @@ var Login = (props) => {
     };
     const handleSSO = async () => {
 
-        // FIXME.
-        // Set the application URI the authorization server must redirect to after the user authenticates in the
-        // authorization server authentication form.
-        const redirectUri = '';
+        // URI de la aplicación a la que el servidor de autorización redirige tras autenticar al usuario
+        // (debe coincidir con la registrada para el cliente tasks_app en el servidor OAuth).
+        const redirectUri = 'http://127.0.0.1:8888/tasks-service/dashboard/loginOAuth';
         const codeVerifier = pkceUtils.generateRandomString();
         const codeChallenge = await pkceUtils.getChallenge(codeVerifier);
 
-        // FIXME.
-        // Store codeVerifier in sessionStorage.
+        // PKCE: se guarda el code_verifier (secreto) para enviarlo después al endpoint de token.
+        // Al servidor de autorización sólo se le envía su hash (code_challenge).
+        sessionStorage.setItem('codeVerifier', codeVerifier);
 
-        // FIXME
-        // Make the browser to go to the authorization server authentication form.
-        // Remember to add all necessary parameters in the URL.
-        window.location.replace('');
+        // Se redirige el navegador al endpoint de autorización (formulario de login del servidor OAuth).
+        const authorizeParams = new URLSearchParams({
+            response_type: 'code',
+            client_id: 'tasks_app',
+            redirect_uri: redirectUri,
+            scope: 'openid',
+            code_challenge: codeChallenge,
+            code_challenge_method: 'S256'
+        });
+        window.location.replace('http://127.0.0.1:7777/oauth2/authorize?' + authorizeParams.toString());
 
     };
     return (
